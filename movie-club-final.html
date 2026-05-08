@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>🎬 观影打卡圈</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #07070f;
+  --s1: #0e0e1c;
+  --s2: #141426;
+  --border: #1c1c30;
+  --text: #e2e2ee;
+  --muted: #4a4a62;
+  --gold: #d4a843;
+  --gold2: #f0c878;
+  --purple: #7c5cfc;
+  --red: #ff6b6b;
+  --green: #4ecb8a;
+  --ff: 'Noto Sans SC', sans-serif;
+  --ffd: 'Noto Serif SC', serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ff);
+  min-height: 100vh;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.page { display: none; min-height: 100vh; flex-direction: column; }
+.page.on { display: flex; animation: up .3s ease; }
+@keyframes up { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
+
+/* topbar */
+.bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 9;
+  background: rgba(7,7,15,.92); backdrop-filter: blur(14px);
+}
+.bar-title { font-family: var(--ffd); font-size: 18px; font-weight: 700; letter-spacing: 2px; color: var(--gold); }
+.bar-back { background: none; border: none; color: var(--muted); font-size: 24px; cursor: pointer; padding: 0 10px 0 0; line-height: 1; }
+.bar-action { background: none; border: none; color: var(--gold); font-size: 13px; cursor: pointer; font-family: var(--ff); }
+
+/* login */
+#pg-login { align-items: center; justify-content: center; padding: 40px 24px;
+  background: radial-gradient(ellipse at 50% 0%, #1a1228 0%, var(--bg) 65%); }
+.logo { font-size: 68px; animation: bob 4s ease-in-out infinite; display: block; text-align: center; }
+@keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+.login-title {
+  font-family: var(--ffd); font-size: 30px; font-weight: 900;
+  text-align: center; letter-spacing: 4px; margin: 10px 0 6px;
+  background: linear-gradient(135deg, var(--gold), #fff 55%, var(--purple));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.login-sub { color: var(--muted); font-size: 13px; text-align: center; margin-bottom: 36px; letter-spacing: 1px; }
+.card { width: 100%; background: var(--s1); border: 1px solid var(--border); border-radius: 18px; padding: 26px 22px; }
+.field-label { display: block; font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 7px; }
+
+input[type=text], input[type=number], textarea, select {
+  width: 100%; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 11px 13px; color: var(--text);
+  font-family: var(--ff); font-size: 15px; outline: none; transition: border-color .2s;
+  -webkit-appearance: none;
+}
+input:focus, textarea:focus { border-color: var(--gold); }
+textarea { resize: vertical; min-height: 75px; }
+select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%234a4a62' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; cursor: pointer;
+}
+.btn {
+  display: block; width: 100%; background: var(--gold); color: #000;
+  border: none; border-radius: 10px; padding: 13px; font-size: 15px;
+  font-weight: 700; font-family: var(--ff); letter-spacing: .5px;
+  cursor: pointer; margin-top: 14px; transition: opacity .2s, transform .1s;
+}
+.btn:hover { opacity: .88; }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .3; cursor: not-allowed; }
+.btn.ghost { background: none; border: 1px solid var(--border); color: var(--muted); }
+.btn.ghost:hover { border-color: var(--gold); color: var(--gold); }
+.btn.sm { width: auto; padding: 8px 16px; font-size: 13px; margin-top: 0; border-radius: 8px; display: inline-block; }
+.hint { text-align: center; font-size: 12px; color: var(--muted); margin-top: 14px; }
+
+/* home */
+#pg-home { padding-bottom: 90px; }
+.goal-strip {
+  margin: 14px 16px; background: var(--s1); border: 1px solid var(--border);
+  border-radius: 14px; padding: 13px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.goal-text { font-size: 13px; color: var(--muted); }
+.goal-text b { color: var(--gold); font-weight: 700; }
+.goal-edit-btn {
+  background: none; border: 1px solid var(--border); border-radius: 8px;
+  padding: 5px 12px; color: var(--muted); font-size: 12px; cursor: pointer;
+  transition: all .2s; font-family: var(--ff);
+}
+.goal-edit-btn:hover { border-color: var(--gold); color: var(--gold); }
+.section-title { font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); padding: 0 18px; margin: 18px 0 10px; }
+.members-list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+
+.member-card {
+  background: var(--s1); border: 2px solid transparent; border-radius: 16px;
+  padding: 16px; cursor: pointer; transition: border-color .2s, transform .15s;
+  position: relative; overflow: hidden;
+}
+.member-card.is-me { border-color: var(--member-color, var(--gold)); }
+.member-card:hover { transform: translateY(-1px); }
+.mc-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.avatar {
+  width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700; color: #000;
+}
+.mc-info { flex: 1; min-width: 0; }
+.mc-name { font-weight: 700; font-size: 15px; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+.me-tag { font-size: 10px; background: var(--member-color, var(--gold)); color: #000; padding: 1px 6px; border-radius: 10px; font-weight: 700; }
+.mc-count { font-size: 13px; color: var(--muted); }
+.ring-wrap { position: relative; width: 50px; height: 50px; flex-shrink: 0; }
+.ring-wrap svg { transform: rotate(-90deg); }
+.ring-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+.prog-bar { height: 5px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+.mc-last { font-size: 12px; color: var(--muted); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-badge { display: inline-block; font-size: 11px; color: var(--green); border: 1px solid var(--green); border-radius: 20px; padding: 1px 9px; margin-top: 7px; }
+
+.fab {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: var(--gold); color: #000; border: none; border-radius: 30px;
+  padding: 15px 36px; font-size: 16px; font-weight: 700; font-family: var(--ff);
+  cursor: pointer; box-shadow: 0 6px 28px rgba(212,168,67,.35);
+  transition: box-shadow .15s, transform .15s; z-index: 20;
+}
+.fab:hover { box-shadow: 0 8px 36px rgba(212,168,67,.5); transform: translateX(-50%) translateY(-2px); }
+.fab:active { transform: translateX(-50%) scale(.96); }
+
+/* add */
+#pg-add { padding-bottom: 30px; }
+.add-body { padding: 20px 18px; flex: 1; }
+.star-row { display: flex; gap: 6px; margin-top: 4px; }
+.star { font-size: 30px; color: var(--border); cursor: pointer; transition: color .15s, transform .1s; user-select: none; }
+.star.on { color: #f5c518; }
+.star:hover { transform: scale(1.15); }
+
+/* profile */
+#pg-profile { padding-bottom: 30px; }
+.profile-head { padding: 20px 18px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--border); }
+.profile-av { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #000; flex-shrink: 0; }
+.profile-name { font-size: 20px; font-weight: 700; margin-bottom: 3px; }
+.profile-sub { font-size: 13px; color: var(--muted); }
+.movie-list { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.movie-item { background: var(--s1); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+.mi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.mi-title { font-weight: 700; font-size: 15px; line-height: 1.3; }
+.mi-stars { font-size: 13px; color: #f5c518; white-space: nowrap; }
+.mi-review { font-size: 13px; color: #8888aa; font-style: italic; margin: 5px 0; line-height: 1.5; }
+.mi-date { font-size: 11px; color: var(--muted); }
+.empty-hint { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 14px; }
+
+/* modals */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; align-items: flex-end; justify-content: center; }
+.overlay.on { display: flex; animation: fadeIn .2s ease; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+.modal { width: 100%; max-width: 480px; background: var(--s1); border-radius: 22px 22px 0 0; padding: 24px 22px 40px; border-top: 1px solid var(--border); animation: slideUp .25s ease; }
+@keyframes slideUp { from{transform:translateY(100%)} to{transform:none} }
+.modal-title { font-family: var(--ffd); font-size: 18px; font-weight: 700; margin-bottom: 20px; color: var(--gold); }
+.goal-row { display: flex; gap: 10px; align-items: center; }
+.goal-row select { flex: 1; }
+.goal-row input { width: 70px; flex-shrink: 0; }
+.goal-row span { color: var(--muted); font-size: 14px; white-space: nowrap; }
+
+/* loading */
+.loading-screen {
+  position: fixed; inset: 0; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 999;
+}
+.loading-screen.hide { display: none; }
+.spinner {
+  width: 36px; height: 36px; border: 3px solid var(--border);
+  border-top-color: var(--gold); border-radius: 50%;
+  animation: spin 0.8s linear infinite; margin-bottom: 16px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { color: var(--muted); font-size: 14px; }
+
+/* sync status */
+.sync-status { text-align: center; font-size: 11px; color: var(--muted); padding: 6px; }
+.sync-status.ok { color: var(--green); }
+
+/* toast */
+.toast {
+  position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+  background: var(--green); color: #000; padding: 10px 24px; border-radius: 30px;
+  font-size: 14px; font-weight: 700; z-index: 999;
+  animation: toastIn .2s ease; pointer-events: none;
+}
+.toast.err { background: var(--red); color: #fff; }
+@keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(10px)} to{opacity:1;transform:translateX(-50%)} }
+
+/* config screen */
+#pg-config { align-items: center; justify-content: center; padding: 40px 24px;
+  background: radial-gradient(ellipse at 50% 0%, #1a1228 0%, var(--bg) 65%); }
+.config-title { font-family: var(--ffd); font-size: 22px; font-weight: 900; text-align: center; letter-spacing: 3px; margin-bottom: 8px; color: var(--gold); }
+.config-sub { color: var(--muted); font-size: 13px; text-align: center; margin-bottom: 28px; line-height: 1.7; }
+.step { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+.step-num { width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: #000; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+.step-text { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.step-text a { color: var(--gold); }
+</style>
+</head>
+<body>
+
+<!-- 加载中 -->
+<div class="loading-screen" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text">连接中…</div>
+</div>
+
+<!-- 配置页（首次使用，填入Supabase信息） -->
+<div class="page" id="pg-config">
+  <span class="logo">🎬</span>
+  <div class="config-title">观影打卡圈</div>
+  <p class="config-sub">需要填入你的 Supabase 数据库地址<br>只需配置一次，之后所有人共享数据</p>
+  <div class="card" style="max-width:400px;width:100%">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-text">打开 <a href="https://supabase.com" target="_blank">supabase.com</a>，用 GitHub 登录，新建项目（免费）</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-text">进入项目 → Settings → API，复制 Project URL 和 anon public key</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-text">在 SQL Editor 运行建表语句（点下方按钮复制）</div>
+    </div>
+    <button class="btn ghost sm" id="btn-copy-sql" style="width:100%;margin-bottom:14px">复制建表 SQL</button>
+    <label class="field-label">Project URL</label>
+    <input type="text" id="inp-url" placeholder="https://xxxx.supabase.co" />
+    <label class="field-label" style="margin-top:12px">Anon Public Key</label>
+    <input type="text" id="inp-key" placeholder="eyJh..." />
+    <button class="btn" id="btn-connect">连接数据库</button>
+  </div>
+</div>
+
+<!-- 登录 -->
+<div class="page" id="pg-login">
+  <span class="logo">🎬</span>
+  <h1 class="login-title">观影打卡圈</h1>
+  <p class="login-sub">和朋友一起坚持看电影</p>
+  <div class="card" style="max-width:360px;width:100%">
+    <label class="field-label">你的昵称</label>
+    <input type="text" id="inp-name" placeholder="输入昵称加入…" maxlength="12" />
+    <button class="btn" id="btn-join" disabled>加入 →</button>
+    <p class="hint" id="hint-members"></p>
+  </div>
+</div>
+
+<!-- 主页 -->
+<div class="page" id="pg-home">
+  <div class="bar">
+    <span class="bar-title">🎬 打卡圈</span>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span id="bar-username" style="font-size:13px;color:var(--muted)"></span>
+      <button class="bar-action" id="btn-logout">退出</button>
+    </div>
+  </div>
+  <div class="goal-strip">
+    <div class="goal-text">目标：<b id="goal-label">每月 8 部</b></div>
+    <button class="goal-edit-btn" id="btn-edit-goal">修改目标</button>
+  </div>
+  <div class="sync-status" id="sync-status">实时同步中</div>
+  <div class="section-title">成员进度</div>
+  <div class="members-list" id="members-list"></div>
+  <button class="fab" id="btn-add-fab">＋ 打卡</button>
+</div>
+
+<!-- 打卡页 -->
+<div class="page" id="pg-add">
+  <div class="bar">
+    <button class="bar-back" id="btn-add-back">‹</button>
+    <span class="bar-title">记录观影</span>
+    <button class="bar-action" id="btn-save-movie">保存</button>
+  </div>
+  <div class="add-body">
+    <label class="field-label">电影名称 *</label>
+    <input type="text" id="inp-movie-title" placeholder="输入电影名…" maxlength="40" />
+    <label class="field-label" style="margin-top:18px">评分 *</label>
+    <div class="star-row" id="star-row">
+      <span class="star" data-v="1">★</span>
+      <span class="star" data-v="2">★</span>
+      <span class="star" data-v="3">★</span>
+      <span class="star" data-v="4">★</span>
+      <span class="star" data-v="5">★</span>
+    </div>
+    <label class="field-label" style="margin-top:18px">我的评价（选填）</label>
+    <textarea id="inp-review" placeholder="写几句感想…"></textarea>
+  </div>
+</div>
+
+<!-- 成员详情 -->
+<div class="page" id="pg-profile">
+  <div class="bar">
+    <button class="bar-back" id="btn-profile-back">‹</button>
+    <span class="bar-title" id="profile-bar-title">成员详情</span>
+  </div>
+  <div class="profile-head" id="profile-head"></div>
+  <div class="movie-list" id="profile-movies"></div>
+</div>
+
+<!-- 目标弹窗 -->
+<div class="overlay" id="modal-goal">
+  <div class="modal">
+    <div class="modal-title">设置目标</div>
+    <div class="goal-row">
+      <select id="goal-type-sel"><option value="monthly">每月</option><option value="weekly">每周</option></select>
+      <input type="number" id="goal-count-inp" min="1" max="99" value="8" />
+      <span>部电影</span>
+    </div>
+    <button class="btn" id="btn-goal-save" style="margin-top:18px">保存目标</button>
+    <button class="btn ghost" id="btn-goal-cancel">取消</button>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#d4a843','#7c5cfc','#4ecb8a','#ff6b6b','#4db8ff','#ff9f43','#ee5fa5','#a8e063'];
+let supabase = null;
+let me = null;
+let addRating = 0;
+let allMembers = [];
+let goalData = { type: 'monthly', count: 8 };
+let realtimeChannel = null;
+
+// ── utils ──
+function $(id) { return document.getElementById(id); }
+function showPage(id) { document.querySelectorAll('.page').forEach(p => p.classList.remove('on')); $(id).classList.add('on'); }
+function showModal(id) { $(id).classList.add('on'); }
+function hideModal(id) { $(id).classList.remove('on'); }
+function hideLoading() { $('loading').classList.add('hide'); }
+function showLoading() { $('loading').classList.remove('hide'); }
+
+function toast(msg, isErr) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+function memberColor(name) {
+  const idx = allMembers.findIndex(m => m.name === name);
+  return COLORS[Math.max(0,idx) % COLORS.length];
+}
+
+function starsHTML(n) { return '★'.repeat(n) + '☆'.repeat(5-n); }
+
+function ringHTML(pct, color, size=52, stroke=5) {
+  const r = (size-stroke)/2, circ = 2*Math.PI*r, offset = circ - pct/100*circ;
+  return `<div class="ring-wrap" style="width:${size}px;height:${size}px">
+    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#1c1c30" stroke-width="${stroke}"/>
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}"
+        stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" stroke-linecap="round"/>
+    </svg>
+    <div class="ring-pct" style="color:${color}">${pct}%</div>
+  </div>`;
+}
+
+function getProgress(movies) {
+  const now = new Date();
+  let filtered;
+  if (goalData.type === 'weekly') {
+    const ws = new Date(now); ws.setDate(now.getDate() - now.getDay()); ws.setHours(0,0,0,0);
+    filtered = movies.filter(m => new Date(m.watched_at) >= ws);
+  } else {
+    filtered = movies.filter(m => { const d = new Date(m.watched_at); return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth(); });
+  }
+  const count = filtered.length;
+  const pct = Math.min(100, Math.round(count / goalData.count * 100));
+  return { count, pct };
+}
+
+// ── Supabase config ──
+const SQL = `-- 在 Supabase SQL Editor 运行此语句
+create table if not exists members (
+  id serial primary key,
+  name text unique not null,
+  created_at timestamptz default now()
+);
+create table if not exists movies (
+  id serial primary key,
+  member_name text not null references members(name),
+  title text not null,
+  rating int not null check(rating between 1 and 5),
+  review text,
+  watched_at timestamptz default now()
+);
+create table if not exists goal (
+  id int primary key default 1,
+  type text default 'monthly',
+  count int default 8
+);
+insert into goal(id,type,count) values(1,'monthly',8) on conflict(id) do nothing;
+alter table members enable row level security;
+alter table movies enable row level security;
+alter table goal enable row level security;
+create policy "public read members" on members for select using (true);
+create policy "public insert members" on members for insert with check (true);
+create policy "public read movies" on movies for select using (true);
+create policy "public insert movies" on movies for insert with check (true);
+create policy "public read goal" on goal for select using (true);
+create policy "public update goal" on goal for update using (true);`;
+
+$('btn-copy-sql').addEventListener('click', () => {
+  navigator.clipboard.writeText(SQL).then(() => toast('SQL 已复制，去 Supabase SQL Editor 粘贴运行')).catch(() => {
+    prompt('复制以下SQL：', SQL);
+  });
+});
+
+$('btn-connect').addEventListener('click', async () => {
+  const url = $('inp-url').value.trim();
+  const key = $('inp-key').value.trim();
+  if (!url || !key) { toast('请填写完整', true); return; }
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  await initSupabase(url, key);
+});
+
+async function initSupabase(url, key) {
+  showLoading();
+  try {
+    supabase = window.supabase.createClient(url, key);
+    // test connection
+    const { error } = await supabase.from('goal').select('*').limit(1);
+    if (error) throw error;
+    hideLoading();
+    await loadGoal();
+    await loadMembersAndRender();
+    setupRealtime();
+    // check login
+    me = localStorage.getItem('movieclub_me');
+    if (me) {
+      showPage('pg-home');
+      renderHome();
+    } else {
+      showPage('pg-login');
+      updateMemberHint();
+    }
+  } catch(e) {
+    hideLoading();
+    toast('连接失败，请检查 URL 和 Key', true);
+    showPage('pg-config');
+    console.error(e);
+  }
+}
+
+// ── data ──
+async function loadGoal() {
+  const { data } = await supabase.from('goal').select('*').eq('id',1).single();
+  if (data) goalData = { type: data.type, count: data.count };
+}
+
+async function loadMembersAndRender() {
+  const { data: members } = await supabase.from('members').select('*').order('created_at');
+  const { data: movies } = await supabase.from('movies').select('*').order('watched_at');
+  if (!members) return;
+  allMembers = members.map(m => ({
+    ...m,
+    movies: (movies || []).filter(mv => mv.member_name === m.name)
+  }));
+}
+
+function updateMemberHint() {
+  const n = allMembers.length;
+  $('hint-members').textContent = n > 0 ? `已有 ${n} 人加入` : '';
+}
+
+// ── realtime ──
+function setupRealtime() {
+  if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+  realtimeChannel = supabase
+    .channel('db-changes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'movies' }, async () => {
+      await loadMembersAndRender();
+      if ($('pg-home').classList.contains('on')) renderHome();
+      $('sync-status').textContent = '刚刚同步';
+      $('sync-status').className = 'sync-status ok';
+      setTimeout(() => { $('sync-status').textContent = '实时同步中'; $('sync-status').className = 'sync-status'; }, 3000);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, async () => {
+      await loadMembersAndRender();
+      if ($('pg-home').classList.contains('on')) renderHome();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'goal' }, async () => {
+      await loadGoal();
+      if ($('pg-home').classList.contains('on')) renderHome();
+    })
+    .subscribe();
+}
+
+// ── render home ──
+function renderHome() {
+  const gl = goalData.type==='weekly'?'每周':'每月';
+  $('goal-label').textContent = `${gl} ${goalData.count} 部`;
+  $('bar-username').textContent = me;
+
+  const sorted = me
+    ? [me, ...allMembers.filter(m=>m.name!==me).map(m=>m.name)]
+    : allMembers.map(m=>m.name);
+
+  const list = $('members-list');
+  list.innerHTML = '';
+
+  if (allMembers.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px;font-size:14px">还没有成员，快去打卡吧！</div>';
+    return;
+  }
+
+  sorted.forEach(name => {
+    const member = allMembers.find(m=>m.name===name);
+    if (!member) return;
+    const prog = getProgress(member.movies||[]);
+    const color = memberColor(name);
+    const isMe = name === me;
+    const lastMv = (member.movies||[]).slice(-1)[0];
+
+    const card = document.createElement('div');
+    card.className = `member-card${isMe?' is-me':''}`;
+    card.style.setProperty('--member-color', color);
+    card.innerHTML = `
+      <div class="mc-top">
+        <div class="avatar" style="background:${color}">${name[0].toUpperCase()}</div>
+        <div class="mc-info">
+          <div class="mc-name">${name}${isMe?'<span class="me-tag">我</span>':''}</div>
+          <div class="mc-count">已看 <b style="color:${color}">${prog.count}</b> / ${goalData.count} 部</div>
+        </div>
+        ${ringHTML(prog.pct, color)}
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${prog.pct}%;background:${color}"></div></div>
+      ${prog.pct>=100?'<div class="mc-badge">🏆 本期已达标！</div>':''}
+      ${lastMv?`<div class="mc-last">最近：${lastMv.title} ${starsHTML(lastMv.rating)}</div>`:''}
+    `;
+    card.addEventListener('click', () => openProfile(name));
+    list.appendChild(card);
+  });
+}
+
+// ── profile ──
+function openProfile(name) {
+  const member = allMembers.find(m=>m.name===name);
+  const prog = getProgress(member?.movies||[]);
+  const color = memberColor(name);
+  const gl = goalData.type==='weekly'?'每周':'每月';
+
+  $('profile-bar-title').textContent = name;
+  $('profile-head').innerHTML = `
+    <div class="profile-av" style="background:${color}">${name[0].toUpperCase()}</div>
+    <div>
+      <div class="profile-name">${name}</div>
+      <div class="profile-sub">目标 ${gl}${goalData.count}部 · 本期已看 ${prog.count} 部</div>
+    </div>
+    <div style="margin-left:auto">${ringHTML(prog.pct, color, 60, 6)}</div>
+  `;
+
+  const movies = [...(member?.movies||[])].reverse();
+  const ml = $('profile-movies');
+  if (!movies.length) {
+    ml.innerHTML = '<div class="empty-hint">还没有观影记录 🍿</div>';
+  } else {
+    ml.innerHTML = movies.map(mv => `
+      <div class="movie-item">
+        <div class="mi-top">
+          <div class="mi-title">${mv.title}</div>
+          <div class="mi-stars">${starsHTML(mv.rating)}</div>
+        </div>
+        ${mv.review?`<div class="mi-review">"${mv.review}"</div>`:''}
+        <div class="mi-date">${new Date(mv.watched_at).toLocaleDateString('zh-CN')}</div>
+      </div>
+    `).join('');
+  }
+  showPage('pg-profile');
+}
+
+// ── login ──
+const inpName = $('inp-name');
+const btnJoin = $('btn-join');
+inpName.addEventListener('input', () => { btnJoin.disabled = inpName.value.trim().length < 1; });
+inpName.addEventListener('keydown', e => { if(e.key==='Enter') btnJoin.click(); });
+btnJoin.addEventListener('click', async () => {
+  const name = inpName.value.trim();
+  if (!name) return;
+  btnJoin.disabled = true;
+  // insert member if not exists
+  await supabase.from('members').upsert({ name }, { onConflict: 'name', ignoreDuplicates: true });
+  me = name;
+  localStorage.setItem('movieclub_me', me);
+  await loadMembersAndRender();
+  showPage('pg-home');
+  renderHome();
+});
+
+$('btn-logout').addEventListener('click', () => {
+  if (!confirm('退出登录？')) return;
+  me = null;
+  localStorage.removeItem('movieclub_me');
+  showPage('pg-login');
+  inpName.value = '';
+  btnJoin.disabled = true;
+  updateMemberHint();
+});
+
+// ── goal ──
+$('btn-edit-goal').addEventListener('click', () => {
+  $('goal-type-sel').value = goalData.type;
+  $('goal-count-inp').value = goalData.count;
+  showModal('modal-goal');
+});
+$('btn-goal-cancel').addEventListener('click', () => hideModal('modal-goal'));
+$('modal-goal').addEventListener('click', e => { if(e.target===e.currentTarget) hideModal('modal-goal'); });
+$('btn-goal-save').addEventListener('click', async () => {
+  const type = $('goal-type-sel').value;
+  const count = parseInt($('goal-count-inp').value)||8;
+  await supabase.from('goal').update({ type, count }).eq('id', 1);
+  goalData = { type, count };
+  renderHome(); hideModal('modal-goal'); toast('目标已保存');
+});
+
+// ── add movie ──
+$('btn-add-fab').addEventListener('click', () => {
+  $('inp-movie-title').value = '';
+  $('inp-review').value = '';
+  addRating = 0;
+  document.querySelectorAll('.star').forEach(s => s.classList.remove('on'));
+  showPage('pg-add');
+});
+$('btn-add-back').addEventListener('click', () => showPage('pg-home'));
+document.querySelectorAll('.star').forEach(s => {
+  s.addEventListener('click', () => {
+    addRating = parseInt(s.dataset.v);
+    document.querySelectorAll('.star').forEach(x => x.classList.toggle('on', parseInt(x.dataset.v) <= addRating));
+  });
+});
+$('btn-save-movie').addEventListener('click', async () => {
+  const title = $('inp-movie-title').value.trim();
+  const review = $('inp-review').value.trim();
+  if (!title) { toast('请输入电影名', true); return; }
+  if (!addRating) { toast('请给个评分', true); return; }
+  const { error } = await supabase.from('movies').insert({ member_name: me, title, rating: addRating, review });
+  if (error) { toast('保存失败', true); console.error(error); return; }
+  await loadMembersAndRender();
+  toast('打卡成功 🎉');
+  showPage('pg-home');
+  renderHome();
+});
+
+$('btn-profile-back').addEventListener('click', () => showPage('pg-home'));
+
+// ── boot ──
+(async () => {
+  const url = "https://xqnmilucivvihnjkmbxx.supabase.co";
+  const key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhxbm1pbHVjaXZ2aWhuamttYnh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyMjczMTYsImV4cCI6MjA5MzgwMzMxNn0.BHVsxRq2k-B_mgTfWGiDvu76AnPZts_U2ZWxrWqk8IY";
+  if (url && key) {
+    await initSupabase(url, key);
+  } else {
+    hideLoading();
+    showPage('pg-config');
+  }
+})();
+</script>
+</body>
+</html>
